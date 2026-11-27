@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
     crm TEXT,
     horario_fixo_inicio TEXT, -- HH:MM, se definido vale pra dias úteis e não muda ao gerar escala
     horario_fixo_fim TEXT,
+    dias_folga TEXT, -- JSON, ex: [2,6] = terça e sábado (0=dom ... 6=sáb); a geração de escala não escala nesses dias
     status TEXT NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'bloqueado')),
     criado_em TEXT DEFAULT (datetime('now'))
 );

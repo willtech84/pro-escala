@@ -47,6 +47,19 @@ async function usuarioDaSessao(req, env) {
   return row || null;
 }
 
+function parseDiasFolga(v) {
+  try {
+    const a = typeof v === "string" ? JSON.parse(v) : v;
+    return Array.isArray(a) ? a.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6) : [];
+  } catch { return []; }
+}
+
+function normalizarDiasFolga(v) {
+  const a = parseDiasFolga(v);
+  const unicos = [...new Set(a)].sort();
+  return unicos.length ? JSON.stringify(unicos) : null;
+}
+
 function semSenha(u) {
   return {
     id: u.id,
@@ -59,6 +72,7 @@ function semSenha(u) {
     crm: u.crm,
     horarioFixoInicio: u.horario_fixo_inicio,
     horarioFixoFim: u.horario_fixo_fim,
+    diasFolga: parseDiasFolga(u.dias_folga),
     status: u.status,
     criadoEm: u.criado_em,
   };
@@ -149,7 +163,7 @@ async function handleApi(req, env, url) {
 
   // GET /usuarios — admin ve todos; rh ve todos; gestor_setor ve so do proprio setor
   if (path === "/usuarios" && method === "GET") {
-    let query = "SELECT id, nome, email, role, setor_id, tipo_escala_id, especialidade, crm, horario_fixo_inicio, horario_fixo_fim, status, criado_em FROM users";
+    let query = "SELECT id, nome, email, role, setor_id, tipo_escala_id, especialidade, crm, horario_fixo_inicio, horario_fixo_fim, dias_folga, status, criado_em FROM users";
     let stmt;
     if (usuario.role === "gestor_setor") {
       stmt = env.DB.prepare(query + " WHERE setor_id = ? ORDER BY nome").bind(usuario.setor_id);
@@ -187,8 +201,8 @@ async function handleApi(req, env, url) {
     const salt = randomHex();
     const hash = await hashSenha(senha, salt);
     const res = await env.DB.prepare(
-      "INSERT INTO users (nome, email, senha_hash, senha_salt, role, setor_id, especialidade, crm, tipo_escala_id, status) VALUES (?,?,?,?,?,?,?,?,?,?)"
-    ).bind(nome, email, hash, salt, role, setorId, (body.especialidade || "").trim() || null, (body.crm || "").trim() || null, body.tipoEscalaId || null, "ativo").run();
+      "INSERT INTO users (nome, email, senha_hash, senha_salt, role, setor_id, especialidade, crm, tipo_escala_id, dias_folga, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(nome, email, hash, salt, role, setorId, (body.especialidade || "").trim() || null, (body.crm || "").trim() || null, body.tipoEscalaId || null, normalizarDiasFolga(body.diasFolga), "ativo").run();
 
     const novo = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(res.meta.last_row_id).first();
     return json({ usuario: semSenha(novo) });
@@ -220,6 +234,7 @@ async function handleApi(req, env, url) {
     if (typeof body.crm === "string") { campos.push("crm = ?"); valores.push(body.crm.trim() || null); }
     if (body.horarioFixoInicio !== undefined) { campos.push("horario_fixo_inicio = ?"); valores.push(body.horarioFixoInicio || null); }
     if (body.horarioFixoFim !== undefined) { campos.push("horario_fixo_fim = ?"); valores.push(body.horarioFixoFim || null); }
+    if (body.diasFolga !== undefined) { campos.push("dias_folga = ?"); valores.push(normalizarDiasFolga(body.diasFolga)); }
     if (usuario.role === "admin") {
       if (typeof body.role === "string" && ROLES.includes(body.role)) { campos.push("role = ?"); valores.push(body.role); }
       if (body.setorId !== undefined) { campos.push("setor_id = ?"); valores.push(body.setorId); }

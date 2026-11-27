@@ -494,6 +494,7 @@ function linhaFuncionarioHTML(u) {
       <td>${setorNome(u.setorId)}</td>
       <td>${escalaNome(u.tipoEscalaId)}</td>
       <td>${horarioFixo}</td>
+      <td>${(u.diasFolga || []).map(d => NOMES_DIAS[d]).join(", ") || "—"}</td>
       <td><span class="status-tag ${u.status}">${u.status}</span></td>
       <td class="acoes">
         <button class="secundario" data-editar="${u.id}">Editar</button>
@@ -559,7 +560,7 @@ async function renderFuncionarios(filtro = "") {
     <div id="area-acoes-lote"></div>
     ${filtrados.length === 0 ? `<div class="vazio">Nenhum funcionário encontrado.</div>` : `
     <table>
-      <thead><tr><th><input type="checkbox" id="check-todos" /></th><th>Nome</th><th>Especialidade</th><th>Papel</th><th>Setor</th><th>Escala</th><th>Horário Fixo</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="check-todos" /></th><th>Nome</th><th>Especialidade</th><th>Papel</th><th>Setor</th><th>Escala</th><th>Horário Fixo</th><th>Folgas</th><th>Status</th><th></th></tr></thead>
       <tbody id="tbody-funcionarios">${filtrados.map(linhaFuncionarioHTML).join("")}</tbody>
     </table>`}
   `;
@@ -782,6 +783,10 @@ function abrirModalFuncionario(id) {
         <span>–</span>
         <input id="m-horario-fixo-fim" placeholder="HH:MM" value="${editando?.horarioFixoFim || ""}" style="width:90px" />
       </div>
+      <label>Dias de folga fixos (opcional — a escala gerada não escala nesses dias)</label>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        ${NOMES_DIAS.map((n, i) => `<label style="display:flex; align-items:center; gap:4px; margin:0;"><input type="checkbox" class="m-folga" value="${i}" ${(editando?.diasFolga || []).includes(i) ? "checked" : ""} style="width:auto;" />${n}</label>`).join("")}
+      </div>
       ${editando ? `
         <label>Status</label>
         <select id="m-status">
@@ -818,7 +823,8 @@ async function salvarFuncionario(overlay, editando) {
     const statusEl = document.getElementById("m-status");
 
     const body = { nome, email, especialidade: document.getElementById("m-especialidade").value.trim(), crm: document.getElementById("m-crm").value.trim(),
-      horarioFixoInicio: document.getElementById("m-horario-fixo-inicio").value.trim(), horarioFixoFim: document.getElementById("m-horario-fixo-fim").value.trim() };
+      horarioFixoInicio: document.getElementById("m-horario-fixo-inicio").value.trim(), horarioFixoFim: document.getElementById("m-horario-fixo-fim").value.trim(),
+      diasFolga: [...document.querySelectorAll(".m-folga:checked")].map(e => Number(e.value)) };
     if (senha) body.senha = senha;
     if (roleEl) body.role = roleEl.value;
     if (setorEl) body.setorId = setorEl.value ? Number(setorEl.value) : null;
@@ -890,7 +896,7 @@ function processarArquivoFuncionarios(file) {
       funcImportCabecalhoIdx = detectarCabecalho(funcImportLinhas);
       funcImportMapeamento = detectarMapeamento(funcImportLinhas[funcImportCabecalhoIdx]);
       Object.keys(funcImportMapeamento).forEach(k => {
-        if (!["nome", "especialidade", "crm"].includes(funcImportMapeamento[k])) funcImportMapeamento[k] = "ignorar";
+        if (!["nome", "especialidade", "crm", "folgas"].includes(funcImportMapeamento[k])) funcImportMapeamento[k] = "ignorar";
       });
       dzTexto.textContent = "📋 Clique para escolher outra planilha";
       renderMapeamentoFuncionarios();
@@ -907,7 +913,7 @@ function renderMapeamentoFuncionarios() {
   const souGestorSetor = usuarioAtual.role === "gestor_setor";
   const linhaCab = funcImportLinhas[funcImportCabecalhoIdx];
   const linhaAmostra = funcImportLinhas[funcImportCabecalhoIdx + 1] || [];
-  const opcoesCampo = [["ignorar", "Ignorar"], ["nome", "Nome"], ["especialidade", "Especialidade"], ["crm", "CRM/Registro"]];
+  const opcoesCampo = [["ignorar", "Ignorar"], ["nome", "Nome"], ["especialidade", "Especialidade"], ["crm", "CRM/Registro"], ["folgas", "Dias de folga"]];
 
   area.innerHTML = `
     <label>Linha do cabeçalho na planilha</label>
@@ -937,7 +943,7 @@ function renderMapeamentoFuncionarios() {
     funcImportCabecalhoIdx = Number(e.target.value);
     funcImportMapeamento = detectarMapeamento(funcImportLinhas[funcImportCabecalhoIdx]);
     Object.keys(funcImportMapeamento).forEach(k => {
-      if (!["nome", "especialidade", "crm"].includes(funcImportMapeamento[k])) funcImportMapeamento[k] = "ignorar";
+      if (!["nome", "especialidade", "crm", "folgas"].includes(funcImportMapeamento[k])) funcImportMapeamento[k] = "ignorar";
     });
     renderMapeamentoFuncionarios();
   };
@@ -952,6 +958,7 @@ function processarLinhasFuncionarios() {
   const colNome = Object.keys(funcImportMapeamento).find(k => funcImportMapeamento[k] === "nome");
   const colEsp = Object.keys(funcImportMapeamento).find(k => funcImportMapeamento[k] === "especialidade");
   const colCrm = Object.keys(funcImportMapeamento).find(k => funcImportMapeamento[k] === "crm");
+  const colFolgas = Object.keys(funcImportMapeamento).find(k => funcImportMapeamento[k] === "folgas");
   const setorPadraoEl = document.getElementById("func-setor-padrao");
   const setorPadrao = souGestorSetor ? usuarioAtual.setorId : (setorPadraoEl ? Number(setorPadraoEl.value) : "");
 
@@ -966,6 +973,7 @@ function processarLinhasFuncionarios() {
       nomeDetectado: corrigirCodificacao(String(l[colNome] ?? "").trim()),
       especialidade: colEsp !== undefined ? corrigirCodificacao(String(l[colEsp] ?? "").trim()) : "",
       crm: colCrm !== undefined ? String(l[colCrm] ?? "").trim() : "",
+      folgasTxt: colFolgas !== undefined ? String(l[colFolgas] ?? "").trim() : "",
     }))
     .filter(r => r.nomeDetectado)
     .map(r => ({ ...r, usuarioId: encontrarUsuarioPorNome(r.nomeDetectado), setorId: setorPadrao }));
@@ -986,7 +994,7 @@ function renderRevisaoFuncionarios() {
       <h2 style="font-size:16px;">Revisar antes de importar (${funcImportRegistros.length})</h2>
     </div>
     <table class="tabela-revisao">
-      <thead><tr><th>Detectado</th><th>Especialidade</th><th>CRM</th><th>Vincular a</th><th></th></tr></thead>
+      <thead><tr><th>Detectado</th><th>Especialidade</th><th>CRM</th><th>Folgas (ex: ter, sáb)</th><th>Vincular a</th><th></th></tr></thead>
       <tbody id="tbody-revisao-func"></tbody>
     </table>
     <div id="feedback-import-func" style="margin-top:14px;"></div>
@@ -999,6 +1007,7 @@ function renderRevisaoFuncionarios() {
       <td>${r.nomeDetectado}</td>
       <td><input data-campo="especialidade" data-i="${i}" value="${r.especialidade}" style="width:100%" /></td>
       <td><input data-campo="crm" data-i="${i}" value="${r.crm}" style="width:100%" /></td>
+      <td><input data-campo="folgasTxt" data-i="${i}" value="${r.folgasTxt || ""}" style="width:100%" /></td>
       <td>
         <select data-campo="usuarioId" data-i="${i}">
           <option value="">— criar novo —</option>
@@ -1037,12 +1046,12 @@ async function confirmarImportacaoFuncionarios() {
   for (const r of funcImportRegistros) {
     try {
       if (r.usuarioId) {
-        await api(`/usuarios/${r.usuarioId}`, { method: "PUT", body: JSON.stringify({ especialidade: r.especialidade, crm: r.crm }) });
+        await api(`/usuarios/${r.usuarioId}`, { method: "PUT", body: JSON.stringify({ especialidade: r.especialidade, crm: r.crm, ...(r.folgasTxt ? { diasFolga: parseDiasFolga(r.folgasTxt) } : {}) }) });
         atualizados++;
       } else {
         await api("/usuarios", { method: "POST", body: JSON.stringify({
           nome: r.nomeDetectado, email: gerarEmailTemp(r.nomeDetectado), senha: gerarSenhaTemp(),
-          role: "usuario", setorId: Number(r.setorId), especialidade: r.especialidade, crm: r.crm,
+          role: "usuario", setorId: Number(r.setorId), especialidade: r.especialidade, crm: r.crm, diasFolga: parseDiasFolga(r.folgasTxt),
         }) });
         criados++;
       }
@@ -1111,8 +1120,10 @@ function gerarLancamentos(tipoEscala, dataIni, dataFim, opcoes) {
   if (blocos.length === 6) {
     // Modelo rotativo 4h (ex: 24h semanais): um bloco por dia, 1 folga a cada 7 dias
     let idxBloco = opcoes.offsetBloco || 0;
+    const folgasFixas = opcoes.diasFolga || [];
     dias.forEach((data, i) => {
-      if (i % 7 === (opcoes.diaFolgaIndex ?? 6)) return;
+      if (folgasFixas.length) { if (folgasFixas.includes(diaDaSemana(data))) return; }
+      else if (i % 7 === (opcoes.diaFolgaIndex ?? 6)) return;
       const bloco = blocos[idxBloco % blocos.length];
       resultado.push({ data, horaInicio: bloco.inicio, horaFim: bloco.fim, tipo: "turno" });
       idxBloco++;
@@ -1158,6 +1169,117 @@ function gerarLancamentosHorarioFixo(u, dataIni, dataFim) {
     resultado.push({ data, horaInicio: u.horarioFixoInicio, horaFim: u.horarioFixoFim, tipo: "horário fixo" });
   });
   return resultado;
+}
+
+/* ---------- Dias de folga + motor de alertas de jornada ---------- */
+const NOMES_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function parseDiasFolga(txt) {
+  const mapa = [["dom", 0], ["seg", 1], ["ter", 2], ["qua", 3], ["qui", 4], ["sex", 5], ["sab", 6]];
+  const out = new Set();
+  normalizarTexto(txt).split(/[^a-z]+/).forEach(w => {
+    if (w.length < 3) return;
+    const m = mapa.find(([p]) => w.startsWith(p));
+    if (m) out.add(m[1]);
+  });
+  return [...out].sort();
+}
+
+function diaDaSemana(dataIso) { return new Date(dataIso + "T12:00:00").getDay(); }
+
+// Limites configuráveis em Configurações (padrão: CLT + descanso de 12h usado no hospital)
+function regrasJornada() {
+  const n = (k, padrao) => { const v = Number(appConfig[k]); return Number.isFinite(v) && v > 0 ? v : padrao; };
+  return {
+    maxHorasDia: n("regra_max_horas_dia", 10),
+    interjornadaHoras: n("regra_interjornada_horas", 12),
+    maxDiasSeguidos: n("regra_max_dias_seguidos", 6),
+    semanalPadrao: n("regra_semanal_padrao", 44),
+  };
+}
+
+function validarJornada(registros, u, tipo) {
+  const R = regrasJornada();
+  const alertas = [];
+  const minutosDe = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+  const diaMin = (dataIso) => Math.round(new Date(dataIso + "T00:00:00Z").getTime() / 60000);
+  const fmt = (d) => isoParaBr(d).slice(0, 5);
+
+  const turnos = registros
+    .filter(r => r.data && /^\d{1,2}:\d{2}$/.test(r.horaInicio || "") && /^\d{1,2}:\d{2}$/.test(r.horaFim || ""))
+    .map(r => {
+      const ini = diaMin(r.data) + minutosDe(r.horaInicio);
+      let fim = diaMin(r.data) + minutosDe(r.horaFim);
+      if (fim <= ini) fim += 1440; // cruza a meia-noite
+      return { data: r.data, ini, fim, horas: (fim - ini) / 60 };
+    })
+    .sort((a, b) => a.ini - b.ini);
+
+  const doze = !!(tipo && tipo.blocos && tipo.blocos.length === 1 && duracaoHoras(tipo.blocos[0]) >= 10);
+  const maxDia = doze ? 12 : R.maxHorasDia;
+  const limSemana = doze ? 48 : (tipo?.carga_horaria_semanal || R.semanalPadrao);
+
+  // 1) dia de folga fixo
+  const folgas = u.diasFolga || [];
+  turnos.forEach(t => {
+    const dow = diaDaSemana(t.data);
+    if (folgas.includes(dow)) alertas.push({ nivel: "erro", texto: `${fmt(t.data)} (${NOMES_DIAS[dow]}) é dia de folga de ${u.nome}.` });
+  });
+
+  // 2) horas no dia
+  const porDia = {};
+  turnos.forEach(t => { porDia[t.data] = (porDia[t.data] || 0) + t.horas; });
+  Object.entries(porDia).forEach(([d, h]) => {
+    if (h > maxDia + 0.001) alertas.push({ nivel: "erro", texto: `${fmt(d)}: ${h}h no dia (máximo ${maxDia}h).` });
+  });
+
+  // 3) horas na semana (segunda a domingo)
+  const porSemana = {};
+  turnos.forEach(t => {
+    const dow = (diaDaSemana(t.data) + 6) % 7; // 0 = segunda
+    const ini = new Date(t.data + "T12:00:00"); ini.setDate(ini.getDate() - dow);
+    const chave = ini.toISOString().slice(0, 10);
+    porSemana[chave] = (porSemana[chave] || 0) + t.horas;
+  });
+  Object.entries(porSemana).forEach(([ini, h]) => {
+    if (h > limSemana + 0.001) alertas.push({ nivel: "erro", texto: `Semana de ${fmt(ini)}: ${h}h (limite ${limSemana}h).` });
+  });
+
+  // 4) descanso entre jornadas (só entre dias diferentes; intervalo no mesmo dia não conta)
+  let maiorFim = null, dataMaiorFim = null;
+  turnos.forEach(t => {
+    if (maiorFim !== null && t.data !== dataMaiorFim) {
+      const descanso = (t.ini - maiorFim) / 60;
+      if (descanso < R.interjornadaHoras - 0.001) {
+        alertas.push({ nivel: "erro", texto: `Descanso de ${Math.max(0, descanso).toFixed(1).replace(".0", "")}h entre ${fmt(dataMaiorFim)} e ${fmt(t.data)} (mínimo ${R.interjornadaHoras}h).` });
+      }
+    }
+    if (maiorFim === null || t.fim > maiorFim) { maiorFim = t.fim; dataMaiorFim = t.data; }
+  });
+
+  // 5) dias seguidos sem folga (DSR)
+  const datas = [...new Set(turnos.map(t => t.data))].sort();
+  let seq = 1;
+  for (let i = 1; i <= datas.length; i++) {
+    const seguido = i < datas.length && (diaMin(datas[i]) - diaMin(datas[i - 1])) === 1440;
+    if (seguido) { seq++; continue; }
+    if (seq > R.maxDiasSeguidos) alertas.push({ nivel: "erro", texto: `${seq} dias seguidos trabalhando até ${fmt(datas[i - 1])} (máximo ${R.maxDiasSeguidos}; falta descanso semanal).` });
+    seq = 1;
+  }
+  return alertas;
+}
+
+function alertasHTML(alertas) {
+  if (!alertas.length) return `<div class="msg ok">✓ Nenhum alerta de jornada.</div>`;
+  return `<div class="msg erro"><strong>⚠ ${alertas.length} alerta(s) de jornada</strong><ul style="margin:6px 0 0 18px;padding:0;">${alertas.map(a => `<li>${a.texto}</li>`).join("")}</ul></div>`;
+}
+
+function gerarParaFuncionario(u, tipo, dataIni, dataFim, opcoes) {
+  const folgas = u.diasFolga || [];
+  const base = (u.horarioFixoInicio && u.horarioFixoFim)
+    ? gerarLancamentosHorarioFixo(u, dataIni, dataFim)
+    : gerarLancamentos(tipo, dataIni, dataFim, { ...opcoes, diasFolga: folgas });
+  return base.filter(r => !folgas.includes(diaDaSemana(r.data)));
 }
 
 let registrosGeracao = [];
@@ -1293,10 +1415,8 @@ async function gerarEmLotePorSetor(elegiveis) {
       const existentes = await api(`/escalas?userId=${u.id}&de=${dataIni}&ate=${dataFim}`);
       if (existentes.escalas.length) { resultados.push({ u, status: "pulado", motivo: `já tem ${existentes.escalas.length} lançamento(s) nesse mês`, existentes: existentes.escalas, dataIni, dataFim }); continue; }
       const tipo = listaTiposEscala.find(t => t.id === u.tipoEscalaId);
-      const registros = (u.horarioFixoInicio && u.horarioFixoFim)
-        ? gerarLancamentosHorarioFixo(u, dataIni, dataFim)
-        : gerarLancamentos(tipo, dataIni, dataFim, { diaFolgaIndex: 6, comecaFolgando: false, iniciaSabado: false });
-      resultados.push({ u, status: "pronto", registros });
+      const registros = gerarParaFuncionario(u, tipo, dataIni, dataFim, { diaFolgaIndex: 6, comecaFolgando: false, iniciaSabado: false });
+      resultados.push({ u, status: "pronto", registros, alertas: validarJornada(registros, u, tipo) });
     } catch (e) {
       resultados.push({ u, status: "erro", motivo: e.message });
     }
@@ -1310,16 +1430,18 @@ function renderResultadoLote(resultados) {
   area.innerHTML = `
     <div class="cabecalho-lista" style="margin-top:20px;"><h2 style="font-size:16px;">Resultado (${resultados.length})</h2></div>
     <table class="tabela-revisao">
-      <thead><tr><th>Funcionário</th><th>Status</th><th>Lançamentos</th><th></th></tr></thead>
+      <thead><tr><th>Funcionário</th><th>Status</th><th>Lançamentos</th><th>Alertas</th><th></th></tr></thead>
       <tbody>
         ${resultados.map((r, i) => `
           <tr>
             <td>${r.u.nome}</td>
             <td>${r.status === "pronto" ? "Pronto pra salvar" : r.status === "pulado" ? "Pulado" : "Erro"}</td>
             <td>${r.status === "pronto" ? r.registros.length : (r.motivo || "")}</td>
+            <td>${r.status === "pronto" ? ((r.alertas || []).length ? `<button class="perigo" data-ver-alertas="${i}">⚠ ${r.alertas.length}</button>` : "✓") : ""}</td>
             <td>${r.status === "pulado" ? `<button class="secundario" data-ver-existentes="${i}">Ver / excluir</button>` : ""}</td>
           </tr>
-          ${r.status === "pulado" ? `<tr id="detalhe-existentes-${i}" style="display:none;"><td colspan="4"></td></tr>` : ""}
+          ${r.status === "pulado" ? `<tr id="detalhe-existentes-${i}" style="display:none;"><td colspan="5"></td></tr>` : ""}
+          ${r.status === "pronto" && (r.alertas || []).length ? `<tr id="detalhe-alertas-${i}" style="display:none;"><td colspan="5">${alertasHTML(r.alertas)}</td></tr>` : ""}
         `).join("")}
       </tbody>
     </table>
@@ -1327,6 +1449,12 @@ function renderResultadoLote(resultados) {
     <div style="margin-top:14px;"><button id="lote-confirmar">Confirmar e salvar todos os prontos</button></div>
   `;
   document.getElementById("lote-confirmar").onclick = () => confirmarLote(resultados);
+  area.querySelectorAll("[data-ver-alertas]").forEach(btn => {
+    btn.onclick = () => {
+      const linha = document.getElementById(`detalhe-alertas-${btn.dataset.verAlertas}`);
+      linha.style.display = linha.style.display === "none" ? "" : "none";
+    };
+  });
   area.querySelectorAll("[data-ver-existentes]").forEach(btn => {
     btn.onclick = () => {
       const i = Number(btn.dataset.verExistentes);
@@ -1360,11 +1488,10 @@ async function excluirEGerarNovamente(i, resultados) {
   try {
     await api(`/escalas?userId=${r.u.id}&de=${r.dataIni}&ate=${r.dataFim}`, { method: "DELETE" });
     const tipo = listaTiposEscala.find(t => t.id === r.u.tipoEscalaId);
-    const registros = (r.u.horarioFixoInicio && r.u.horarioFixoFim)
-      ? gerarLancamentosHorarioFixo(r.u, r.dataIni, r.dataFim)
-      : gerarLancamentos(tipo, r.dataIni, r.dataFim, { diaFolgaIndex: 6, comecaFolgando: false, iniciaSabado: false });
+    const registros = gerarParaFuncionario(r.u, tipo, r.dataIni, r.dataFim, { diaFolgaIndex: 6, comecaFolgando: false, iniciaSabado: false });
     r.status = "pronto";
     r.registros = registros;
+    r.alertas = validarJornada(registros, r.u, tipo);
     renderResultadoLote(resultados);
   } catch (e) {
     fb.textContent = "Erro: " + e.message;
@@ -1471,9 +1598,7 @@ async function gerarSugestao() {
 
 function montarRevisaoGeracao(u, tipo, dataIni, dataFim, opcoes) {
   funcionarioGeracaoId = u.id;
-  registrosGeracao = (u.horarioFixoInicio && u.horarioFixoFim)
-    ? gerarLancamentosHorarioFixo(u, dataIni, dataFim)
-    : gerarLancamentos(tipo, dataIni, dataFim, opcoes);
+  registrosGeracao = gerarParaFuncionario(u, tipo, dataIni, dataFim, opcoes);
   renderTabelaGeracao();
 }
 
@@ -1487,6 +1612,7 @@ function renderTabelaGeracao() {
     <div class="cabecalho-lista" style="margin-top:24px;">
       <h2 style="font-size:16px;">Sugestão gerada (${registrosGeracao.length} lançamentos)</h2>
     </div>
+    <div id="g-alertas" style="margin-bottom:10px;"></div>
     <table class="tabela-revisao">
       <thead><tr><th>Data</th><th>Início</th><th>Fim</th><th>Tipo</th><th></th></tr></thead>
       <tbody id="g-tbody"></tbody>
@@ -1507,12 +1633,22 @@ function renderTabelaGeracao() {
     tbody.appendChild(tr);
   });
   tbody.querySelectorAll("[data-campo]").forEach(el => {
-    el.onchange = () => { registrosGeracao[Number(el.dataset.i)][el.dataset.campo] = el.dataset.campo === "data" ? brParaIso(el.value) : el.value; };
+    el.onchange = () => { registrosGeracao[Number(el.dataset.i)][el.dataset.campo] = el.dataset.campo === "data" ? brParaIso(el.value) : el.value; atualizarAlertasGeracao(); };
   });
   tbody.querySelectorAll("[data-remover]").forEach(b => {
     b.onclick = () => { registrosGeracao.splice(Number(b.dataset.remover), 1); renderTabelaGeracao(); };
   });
   document.getElementById("g-confirmar").onclick = confirmarGeracao;
+  atualizarAlertasGeracao();
+}
+
+function atualizarAlertasGeracao() {
+  const el = document.getElementById("g-alertas");
+  if (!el) return;
+  const u = listaUsuarios.find(x => x.id === funcionarioGeracaoId);
+  if (!u) { el.innerHTML = ""; return; }
+  const tipo = listaTiposEscala.find(t => t.id === u.tipoEscalaId);
+  el.innerHTML = alertasHTML(validarJornada(registrosGeracao, u, tipo));
 }
 
 async function confirmarGeracao() {
@@ -2314,6 +2450,16 @@ async function renderConfiguracoes() {
     <input id="cfg-logo" value="${appConfig.logo_url || ""}" placeholder="https://..." style="max-width:420px" />
     <div id="cfg-preview-logo" style="margin-top:8px;"></div>
 
+    <div class="cabecalho-lista" style="margin-top:28px;"><h2 style="font-size:16px;">Regras de jornada (usadas nos alertas)</h2></div>
+    <label>Máximo de horas por dia</label>
+    <input id="cfg-r-dia" type="number" min="1" value="${appConfig.regra_max_horas_dia || 10}" style="max-width:120px" />
+    <label>Descanso mínimo entre jornadas (horas)</label>
+    <input id="cfg-r-inter" type="number" min="1" value="${appConfig.regra_interjornada_horas || 12}" style="max-width:120px" />
+    <label>Máximo de dias seguidos sem folga</label>
+    <input id="cfg-r-seg" type="number" min="1" value="${appConfig.regra_max_dias_seguidos || 6}" style="max-width:120px" />
+    <label>Limite semanal quando o funcionário não tem padrão de escala (horas)</label>
+    <input id="cfg-r-sem" type="number" min="1" value="${appConfig.regra_semanal_padrao || 44}" style="max-width:120px" />
+
     <div id="cfg-feedback" style="margin-top:16px;"></div>
     <div style="margin-top:16px;"><button id="cfg-salvar">Salvar configurações</button></div>
 
@@ -2351,6 +2497,10 @@ async function salvarConfiguracoes() {
       nome_instituicao: document.getElementById("cfg-nome").value.trim(),
       cor_primaria: /^#[0-9A-Fa-f]{6}$/.test(corTexto) ? corTexto : "#6366f1",
       logo_url: document.getElementById("cfg-logo").value.trim(),
+      regra_max_horas_dia: document.getElementById("cfg-r-dia").value || "10",
+      regra_interjornada_horas: document.getElementById("cfg-r-inter").value || "12",
+      regra_max_dias_seguidos: document.getElementById("cfg-r-seg").value || "6",
+      regra_semanal_padrao: document.getElementById("cfg-r-sem").value || "44",
     };
     await api("/config", { method: "PUT", body: JSON.stringify(body) });
     appConfig = { ...appConfig, ...body };
