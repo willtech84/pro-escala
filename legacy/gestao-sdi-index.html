@@ -376,8 +376,12 @@
  <div class="form-group"><label>Semana de referência (segunda-feira)</label><input type="date" id="pf-rod-ref" onchange="pfRodAtualizar()"></div>
  <div class="form-group"><label>Avanço por semana</label><select id="pf-rod-passo" onchange="pfRodAtualizar()"><option value="1">+1 dia (Seg–Sex → Ter–Sáb → …)</option><option value="-1">−1 dia</option><option value="0">Sem avanço (folgas fixas)</option></select></div>
  </div>
+ <div class="grid-inputs">
+ <div class="form-group"><label>Fim do dia curto (opcional)</label><input type="time" id="pf-rod-curto" oninput="pfRodAtualizar()"></div>
+ <div class="form-group"><label>Dia curto cai em</label><select id="pf-rod-onde" onchange="pfRodAtualizar()"><option value="ultimo">Último dia trabalhado da semana</option><option value="primeiro">Primeiro dia trabalhado</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
+ </div>
  <div class="form-group"><label>Folgas na semana de referência</label><div id="pf-rod-folgas" class="pf-dias"></div></div>
- <div class="pf-atalhos"><button type="button" class="btn-mini" style="background:#546e7a" onclick="pfRodFimDaCarga()">Calcular o fim pela carga semanal</button></div>
+ <div class="pf-atalhos"><button type="button" class="btn-mini" style="background:#546e7a" onclick="pfRodPadrao515()">Aplicar 4 dias de 5h15 + 1 dia de 4h</button></div>
  <div id="pf-rod-preview"></div>
  </div>
  <div id="pf-bloco-regras"><div id="pf-regras"></div>
@@ -496,6 +500,7 @@
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select></div>
  <div class="form-group" id="pl-ini-wrap"><label>Início</label><input type="time" id="pl-inicio"></div>
@@ -521,6 +526,7 @@
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select>
  </div>
@@ -695,12 +701,18 @@
 
 <div class="modal-overlay" id="modal-rodizio-equipe">
  <div class="modal-box" style="max-width:680px">
- <h3 style="color:#6a1b9a">Rodízio de folgas da equipe (5x2)</h3>
- <p style="margin-bottom:8px">Defina o horário de cada um e a <b>fase</b> em que começa na semana de referência. Toda semana as folgas avançam 1 dia, para todos. Fases diferentes mantêm o setor coberto.</p>
+ <h3 style="color:#6a1b9a">Rodízio de folgas da equipe</h3>
+ <p style="margin-bottom:8px">Defina a jornada (igual para todos), o início de cada um e a <b>fase</b> do rodízio. Toda semana as folgas avançam 1 dia, para todos. Fases diferentes mantêm o setor coberto.</p>
  <div class="grid-inputs">
- <div class="form-group"><label>Semana de referência (segunda-feira)</label><input type="date" id="rod-ref" onchange="rodEquipeRender()"></div>
+ <div class="form-group"><label>Jornada normal (h:mm)</label><input type="time" id="rod-dur-long" value="05:15" onchange="rodEquipeRender()"></div>
+ <div class="form-group"><label>Dia curto (h:mm)</label><input type="time" id="rod-dur-curto" value="04:00" onchange="rodEquipeRender()"></div>
+ <div class="form-group"><label>Dia curto cai em</label><select id="rod-onde" onchange="rodEquipeRender()"><option value="ultimo">Último dia trabalhado da semana</option><option value="primeiro">Primeiro dia trabalhado</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
+ <div class="form-group"><label>Descanso mínimo entre jornadas (h)</label><input type="number" id="rod-descanso" value="13" min="1" step="0.5"></div>
+ <div class="form-group"><label>Semana de referência (segunda)</label><input type="date" id="rod-ref" onchange="rodEquipeRender()"></div>
  <div class="form-group"><label>Avanço por semana</label><select id="rod-passo" onchange="rodEquipeRender()"><option value="1">+1 dia</option><option value="-1">−1 dia</option><option value="0">Sem avanço</option></select></div>
  </div>
+ <label class="chk-row" style="margin:4px 0 8px"><input type="checkbox" id="rod-possob" checked> Dia seguinte ao sobreaviso é folga (FS)</label>
+ <div id="rod-total"></div>
  <div class="pf-atalhos">
  <button type="button" class="btn-mini" style="background:#6a1b9a" onclick="rodEquipeDistribuir()">↻ Distribuir fases</button>
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="rodEquipeTodos(0)">Todos Seg–Sex</button>
@@ -708,7 +720,7 @@
  <button type="button" class="btn-mini" style="background:#546e7a" onclick="rodEquipeMarcar(false)">Desmarcar</button>
  </div>
  <div id="rod-lista" class="ger-lista"></div>
- <div class="dica" style="margin-top:10px"><b>Cobertura por semana</b> (quantos profissionais trabalham em cada dia — vermelho = menor cobertura):</div>
+ <div class="dica" style="margin-top:10px"><b>Cobertura por semana</b> (quantos trabalham em cada dia — vermelho = menor cobertura):</div>
  <div id="rod-cobertura" style="overflow-x:auto"></div>
  <div class="modal-actions" style="margin-top:12px">
  <button onclick="fecharModal('modal-rodizio-equipe')" style="background:#eceff1;color:#546e7a">Cancelar</button>
@@ -734,7 +746,8 @@
  </select></div>
  <details class="ger-det"><summary>Limites usados nos alertas</summary>
  <div class="grid-inputs" style="margin-top:8px">
- <div class="form-group"><label>Descanso mínimo (h)</label><input type="number" id="ger-descanso" min="1" step="0.5"></div>
+ <div class="form-group"><label>Descanso mínimo entre jornadas (h)</label><input type="number" id="ger-descanso" min="1" step="0.5"></div>
+ <label class="chk-row" style="grid-column:1/-1"><input type="checkbox" id="ger-possob"> Dia seguinte ao sobreaviso é folga (FS)</label>
  <div class="form-group"><label>Máx. horas por dia</label><input type="number" id="ger-maxdia" min="1" step="0.5"></div>
  <div class="form-group"><label>Máx. dias seguidos</label><input type="number" id="ger-seguidos" min="1"></div>
  <div class="form-group"><label>Máx. dias por semana (5 = 5x2 rígido)</label><input type="number" id="ger-diassem" min="1" max="7"></div>
@@ -757,6 +770,7 @@
  <option value="bh_menos">Folga banco de horas (BH-)</option>
  <option value="bh_mais">Ajuste de banco de horas (BH+)</option>
  <option value="folga_feriado">Folga feriado (FF)</option>
+ <option value="folga_sobreaviso">Folga pós-sobreaviso (FS)</option>
  <option value="atestado">Atestado (Atest.)</option>
  </select>
  </div>
@@ -1701,7 +1715,8 @@ function sdiCoresPadrao() {
         bh_mais: '#c8e6c9',
         folga_feriado: '#f8bbd0',
         atestado: '#d1c4e9',
-        sobreaviso: '#ffcdd2'
+        sobreaviso: '#ffcdd2',
+        folga_sobreaviso: '#e1bee7'
     };
 }
 
@@ -2327,6 +2342,7 @@ function parseCodigoSDI(codRaw) {
     if (cod === 'BH-') return { tipo:'bh_menos' };
     if (cod === 'BH+') return { tipo:'bh_mais' };
     if (cod === 'FF') return { tipo:'folga_feriado' };
+    if (cod === 'FS') return { tipo:'folga_sobreaviso' };
     if (cod === 'ATEST.' || cod === 'ATEST' || cod === 'ATESTADO') return { tipo:'atestado' };
     if (cod.indexOf('-') > -1 && /\d/.test(cod)) {
         var pp = cod.split('-');
@@ -2342,6 +2358,7 @@ var SDI_LEGENDA = [
     { cod:'BH-',    label:'Folga banco de horas' },
     { cod:'BH+',    label:'Ajuste de banco de horas' },
     { cod:'FF',     label:'Folga feriado' },
+    { cod:'FS',     label:'Folga pós-sobreaviso' },
     { cod:'Atest.', label:'Atestado' }
 ];
 function sdiCodigoDoTipo(tipo) {
@@ -2351,6 +2368,7 @@ function sdiCodigoDoTipo(tipo) {
         case 'bh_menos': return 'BH-';
         case 'bh_mais': return 'BH+';
         case 'folga_feriado': return 'FF';
+        case 'folga_sobreaviso': return 'FS';
         case 'atestado': return 'Atest.';
         case 'sobreaviso': return 'SOBR';
         default: return null;
@@ -2365,6 +2383,7 @@ var SDI_TIPOS_COR = [
     { tipo:'bh_menos',       label:'Folga banco de horas (BH-)' },
     { tipo:'bh_mais',        label:'Ajuste banco de horas (BH+)' },
     { tipo:'folga_feriado',  label:'Folga feriado (FF)' },
+    { tipo:'folga_sobreaviso', label:'Folga pós-sobreaviso (FS)' },
     { tipo:'atestado',       label:'Atestado (Atest.)' },
     { tipo:'sobreaviso',     label:'Sobreaviso (bloqueado)' }
 ];
@@ -2661,7 +2680,8 @@ function sdiFmtHM(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), mm =
 function sdiRegras() {
     var r = (allData.sdi && allData.sdi.regrasJornada) || {};
     return {
-        descansoH: r.descansoH > 0 ? r.descansoH : 12,
+        descansoH: r.descansoH > 0 ? r.descansoH : 13,
+        folgaPosSob: r.folgaPosSob !== false,
         maxDia: r.maxDia > 0 ? r.maxDia : 10,
         maxSeguidos: r.maxSeguidos > 0 ? r.maxSeguidos : 6,
         maxDiasSem: r.maxDiasSem > 0 ? r.maxDiasSem : 6,
@@ -2670,7 +2690,7 @@ function sdiRegras() {
 }
 function salvarLimitesJornada() {
     var num = function(id) { var v = parseFloat(document.getElementById(id).value); return v > 0 ? v : 0; };
-    allData.sdi.regrasJornada = { descansoH: num('ger-descanso'), maxDia: num('ger-maxdia'), maxSeguidos: num('ger-seguidos'), maxDiasSem: num('ger-diassem'), minCob: num('ger-mincob') };
+    allData.sdi.regrasJornada = { folgaPosSob: document.getElementById('ger-possob').checked, descansoH: num('ger-descanso'), maxDia: num('ger-maxdia'), maxSeguidos: num('ger-seguidos'), maxDiasSem: num('ger-diassem'), minCob: num('ger-mincob') };
 }
 
 /* ── regras de escala do profissional ── */
@@ -2686,10 +2706,27 @@ function sdiRegraPara(p, dow, grupo) {
     }
     return null;
 }
+/* Dia curto: dentre os dias trabalhados da semana, qual tem a jornada menor (último, primeiro ou um dia fixo) */
+function sdiDiaCurtoDow(rod, ds) {
+    if (!rod.curtoFim) return null;
+    var trab = sdiDiasTrabalhoDe(sdiFolgasDaSemana(rod, ds)); if (!trab.length) return null;
+    var onde = (rod.curtoOnde === undefined || rod.curtoOnde === '') ? 'ultimo' : rod.curtoOnde;
+    if (onde === 'primeiro') return trab[0];
+    if (onde === 'ultimo') return trab[trab.length - 1];
+    var alvo = parseInt(onde, 10);
+    return trab.indexOf(alvo) >= 0 ? alvo : trab[trab.length - 1];
+}
+function sdiHorasSemanaRodizio(rod) {
+    var n = 7 - rod.folgas.length, longa = sdiHorasEntrada({ tipo:'horario', inicio:rod.inicio, fim:rod.fim });
+    if (!rod.curtoFim || n < 1) return n * longa;
+    return (n - 1) * longa + sdiHorasEntrada({ tipo:'horario', inicio:rod.inicio, fim:rod.curtoFim });
+}
+function sdiSomaHora(hhmm, horas) { var m = (sdiMinHM(hhmm) + Math.round(horas * 60)) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 function sdiRegraDoDia(p, ds) {
     if (sdiTemRodizio(p)) {
-        var rod = p.escala.rodizio;
-        return sdiFolgasDaSemana(rod, ds).indexOf(sdiDow(ds)) >= 0 ? null : { dias: [], inicio: rod.inicio, fim: rod.fim, semana: 'T' };
+        var rod = p.escala.rodizio, dow = sdiDow(ds);
+        if (sdiFolgasDaSemana(rod, ds).indexOf(dow) >= 0) return null;
+        return { dias: [], inicio: rod.inicio, fim: (sdiDiaCurtoDow(rod, ds) === dow) ? rod.curtoFim : rod.fim, semana: 'T' };
     }
     return sdiRegraPara(p, sdiDow(ds), sdiGrupoSemana(ds));
 }
@@ -2711,7 +2748,7 @@ function sdiResumoRegras(p) {
     if (!sdiTemRegras(p)) return '';
     if (sdiTemRodizio(p)) {
         var rd = p.escala.rodizio, pa = rd.passo === undefined ? 1 : rd.passo;
-        return 'Rodízio ' + sdiHoraCompacta(rd.inicio) + '–' + sdiHoraCompacta(rd.fim) + ' · folgas ' + sdiTextoFolgas(rd.folgas) + ' na sem. de ' + rd.ref.slice(8,10) + '/' + rd.ref.slice(5,7) + (pa ? ' · avança ' + Math.abs(pa) + ' dia/sem' : ' · fixas');
+        return 'Rodízio ' + sdiHoraCompacta(rd.inicio) + '–' + sdiHoraCompacta(rd.fim) + (rd.curtoFim ? ' (dia curto até ' + sdiHoraCompacta(rd.curtoFim) + ')' : '') + ' · folgas ' + sdiTextoFolgas(rd.folgas) + ' na sem. de ' + rd.ref.slice(8,10) + '/' + rd.ref.slice(5,7) + (pa ? ' · avança ' + Math.abs(pa) + ' dia/sem' : ' · fixas');
     }
     return p.escala.regras.map(function(r) {
         return sdiDiasTexto(r.dias) + ' ' + sdiHoraCompacta(r.inicio) + '–' + sdiHoraCompacta(r.fim) + (r.semana === 'A' ? ' (sem. A)' : r.semana === 'B' ? ' (sem. B)' : '');
@@ -2754,35 +2791,42 @@ function pfOnModo() {
     pfRodAtualizar();
 }
 function pfRodToggleFolga(d) { var k = _pfRodFolgas.indexOf(d); if (k >= 0) _pfRodFolgas.splice(k, 1); else _pfRodFolgas.push(d); pfRodAtualizar(); }
-function pfRodFimDaCarga() {
-    var carga = parseFloat(document.getElementById('pf-carga').value), ini = document.getElementById('pf-rod-inicio').value, dias = 7 - _pfRodFolgas.length;
-    if (!(carga > 0) || !ini || dias < 1) { alert('Preencha a carga semanal e o início, e marque os dias de folga.'); return; }
-    var m = (sdiMinHM(ini) + Math.round(carga / dias * 60)) % 1440;
-    document.getElementById('pf-rod-fim').value = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function pfRodPadrao515() {
+    var ini = document.getElementById('pf-rod-inicio').value;
+    if (!ini) { alert('Preencha o início primeiro.'); return; }
+    document.getElementById('pf-rod-fim').value = sdiSomaHora(ini, 5.25);
+    document.getElementById('pf-rod-curto').value = sdiSomaHora(ini, 4);
     pfRodAtualizar();
+}
+function pfRodAtual() {
+    return { inicio: document.getElementById('pf-rod-inicio').value, fim: document.getElementById('pf-rod-fim').value, curtoFim: document.getElementById('pf-rod-curto').value,
+             curtoOnde: document.getElementById('pf-rod-onde').value, ref: document.getElementById('pf-rod-ref').value, folgas: _pfRodFolgas.slice(),
+             passo: parseInt(document.getElementById('pf-rod-passo').value, 10) };
 }
 function pfRodAtualizar() {
     var el = document.getElementById('pf-rod-folgas'); if (!el) return;
     el.innerHTML = SDI_ORDEM_DIAS.map(function(d){ return '<button type="button" class="dia-tg' + (_pfRodFolgas.indexOf(d) >= 0 ? ' on' : '') + '" style="' + (_pfRodFolgas.indexOf(d) >= 0 ? 'background:#c62828;border-color:#c62828' : '') + '" onclick="pfRodToggleFolga(' + d + ')">' + SDI_DIAS_NOME[d] + '</button>'; }).join('');
     var refEl = document.getElementById('pf-rod-ref');
     if (refEl.value && sdiDow(refEl.value) !== 1) { refEl.value = sdiSegundaDe(refEl.value); sdiToast('Ajustei a referência para a segunda-feira dessa semana.', 'ok'); }
-    var ini = document.getElementById('pf-rod-inicio').value, fim = document.getElementById('pf-rod-fim').value, prev = document.getElementById('pf-rod-preview');
-    if (!refEl.value || !_pfRodFolgas.length) { prev.innerHTML = ''; return; }
-    var rod = { ref: refEl.value, folgas: _pfRodFolgas.slice(), passo: parseInt(document.getElementById('pf-rod-passo').value, 10) };
-    var dur = (ini && fim) ? sdiHorasEntrada({ tipo:'horario', inicio:ini, fim:fim }) : 0, dias = 7 - rod.folgas.length, carga = parseFloat(document.getElementById('pf-carga').value);
-    var txt = dias + ' dias por semana' + (dur ? ' × ' + sdiFmtHM(dur) + ' = <b>' + sdiFmtHM(dur * dias) + '</b> por semana' : '');
-    var cls = 'ok';
-    if (dur && carga > 0) { if (Math.abs(dur * dias - carga) > 0.02) { cls = 'warn'; txt += ' — difere da carga de ' + sdiFmtHM(carga); } else txt += ' — confere com a carga ✓'; }
-    var linhas = ''; for (var k = 0; k < 8; k++) {
-        var seg = sdiMaisDias(rod.ref, 7 * k), f = sdiFolgasDaSemana(rod, seg);
-        linhas += '<tr><td>' + seg.slice(8,10) + '/' + seg.slice(5,7) + '</td><td>' + sdiDiasTexto(sdiDiasTrabalhoDe(f)) + '</td><td>' + sdiTextoFolgas(f) + '</td></tr>';
+    var rod = pfRodAtual(), prev = document.getElementById('pf-rod-preview');
+    if (!rod.ref || !rod.folgas.length) { prev.innerHTML = ''; return; }
+    var cls = 'ok', txt = (7 - rod.folgas.length) + ' dias por semana';
+    if (rod.inicio && rod.fim) {
+        var tot = sdiHorasSemanaRodizio(rod), carga = parseFloat(document.getElementById('pf-carga').value);
+        txt += ' → <b>' + sdiFmtHM(tot) + '</b> por semana';
+        if (carga > 0) { if (Math.abs(tot - carga) > 0.02) { cls = 'warn'; txt += ' — difere da carga de ' + sdiFmtHM(carga); } else txt += ' — confere com a carga ✓'; }
     }
-    prev.innerHTML = '<div class="pf-resumo ' + cls + '">' + txt + '</div><table class="rod-prev"><tr><th>Semana de</th><th>Trabalha</th><th>Folga</th></tr>' + linhas + '</table>';
+    var linhas = ''; for (var k = 0; k < 8; k++) {
+        var seg = sdiMaisDias(rod.ref, 7 * k), f = sdiFolgasDaSemana(rod, seg), dc = sdiDiaCurtoDow(rod, seg);
+        linhas += '<tr><td>' + seg.slice(8,10) + '/' + seg.slice(5,7) + '</td><td>' + sdiDiasTexto(sdiDiasTrabalhoDe(f)) + '</td><td>' + sdiTextoFolgas(f) + '</td>' + (rod.curtoFim ? '<td>' + (dc === null ? '—' : SDI_DIAS_NOME[dc]) + '</td>' : '') + '</tr>';
+    }
+    prev.innerHTML = '<div class="pf-resumo ' + cls + '">' + txt + '</div><table class="rod-prev"><tr><th>Semana de</th><th>Trabalha</th><th>Folga</th>' + (rod.curtoFim ? '<th>Dia curto</th>' : '') + '</tr>' + linhas + '</table>';
 }
 function pfLimpar() {
     _pfRodFolgas = [6, 0];
     document.getElementById('pf-modo').value = 'regras';
-    ['pf-rod-inicio', 'pf-rod-fim', 'pf-rod-ref'].forEach(function(id){ document.getElementById(id).value = ''; });
+    ['pf-rod-inicio', 'pf-rod-fim', 'pf-rod-ref', 'pf-rod-curto'].forEach(function(id){ document.getElementById(id).value = ''; });
+    document.getElementById('pf-rod-onde').value = 'ultimo';
     document.getElementById('pf-rod-passo').value = '1';
     document.getElementById('pf-bloco-rodizio').style.display = 'none'; document.getElementById('pf-bloco-regras').style.display = 'block';
     _pfRegras = [];
@@ -2800,6 +2844,8 @@ function pfCarregar(p) {
     _pfRodFolgas = (rd.folgas || [6, 0]).slice();
     document.getElementById('pf-rod-inicio').value = rd.inicio || ''; document.getElementById('pf-rod-fim').value = rd.fim || '';
     document.getElementById('pf-rod-ref').value = rd.ref || '';
+    document.getElementById('pf-rod-curto').value = rd.curtoFim || '';
+    document.getElementById('pf-rod-onde').value = (rd.curtoOnde === undefined || rd.curtoOnde === '') ? 'ultimo' : String(rd.curtoOnde);
     document.getElementById('pf-rod-passo').value = String(rd.passo === undefined ? 1 : rd.passo);
     pfRenderRegras(); pfOnModo();
 }
@@ -2879,7 +2925,7 @@ function pfColetarEscala() {
         var ri = document.getElementById('pf-rod-inicio').value, rf = document.getElementById('pf-rod-fim').value, rr = document.getElementById('pf-rod-ref').value;
         if (!ri || !rf || !rr || !_pfRodFolgas.length) { alert('No rodízio, preencha início, fim, a semana de referência e marque os dias de folga.'); return false; }
         return { carga: carga > 0 ? carga : null, dsr: dsr, modo: 'rodizio', regras: JSON.parse(JSON.stringify(_pfRegras)),
-                 rodizio: { inicio: ri, fim: rf, ref: sdiSegundaDe(rr), folgas: _pfRodFolgas.slice().sort(), passo: parseInt(document.getElementById('pf-rod-passo').value, 10) } };
+                 rodizio: { inicio: ri, fim: rf, curtoFim: document.getElementById('pf-rod-curto').value || '', curtoOnde: document.getElementById('pf-rod-onde').value, ref: sdiSegundaDe(rr), folgas: _pfRodFolgas.slice().sort(), passo: parseInt(document.getElementById('pf-rod-passo').value, 10) } };
     }
     for (var i = 0; i < _pfRegras.length; i++) {
         var r = _pfRegras[i];
@@ -2956,6 +3002,27 @@ function lancarEmLote() {
 }
 
 /* ── geração automática 5x2 ── */
+function sdiEntrada(pid, ds) { var m = allData.sdi.escalasMensais[ds.slice(0, 7)]; return (m && m[pid]) ? m[pid][ds] : null; }
+function sdiTurnoAbs(e, ds) {
+    if (!e || (e.tipo !== 'horario' && e.tipo !== 'sobreaviso') || !e.inicio || !e.fim) return null;
+    var ini = sdiUTC(ds) / 60000 + sdiMinHM(e.inicio), m = sdiMinHM(e.fim) - sdiMinHM(e.inicio); if (m <= 0) m += 1440;
+    return { ini: ini, fim: ini + m };
+}
+/* devolve o tipo de folga a lançar no lugar do horário, se ele violar o dia seguinte ao sobreaviso ou o descanso mínimo */
+function sdiBloqueioDescanso(pid, ds, novo, R) {
+    var ant = sdiEntrada(pid, sdiMaisDias(ds, -1));
+    if (R.folgaPosSob && ant && ant.tipo === 'sobreaviso') return 'folga_sobreaviso';
+    var t = sdiTurnoAbs(novo, ds); if (!t) return null;
+    var viol = null;
+    [-1, 1].forEach(function(delta) {
+        var dd = sdiMaisDias(ds, delta), ee = sdiEntrada(pid, dd);
+        if (!ee || (delta > 0 && (ee.auto || ee.tipo === 'sobreaviso'))) return; /* descanso conta depois do sobreaviso, não antes */
+        var tt = sdiTurnoAbs(ee, dd); if (!tt) return;
+        var gap = delta < 0 ? (t.ini - tt.fim) / 60 : (tt.ini - t.fim) / 60;
+        if (gap < R.descansoH - 0.001) viol = (ee.tipo === 'sobreaviso') ? 'folga_sobreaviso' : 'dsr';
+    });
+    return viol;
+}
 function sdiGerarEscala5x2(o) {
     sdiInit();
     var mesId = sdiMesId(sdiAno, sdiMesNum), n = sdiDiasNoMes(sdiAno, sdiMesNum);
@@ -2965,7 +3032,7 @@ function sdiGerarEscala5x2(o) {
     allData.sdi.snapshots = allData.sdi.snapshots || {};
     allData.sdi.snapshots[mesId] = JSON.stringify(mm);
     var fer = allData.sdi.feriados[mesId] || {};
-    var gerados = 0, profsN = 0;
+    var gerados = 0, profsN = 0, bloqueados = 0, R = sdiRegras();
     o.profIds.forEach(function(pid) {
         var p = allData.sdi.profissionais.find(function(x){ return x.id === pid; });
         if (!sdiTemRegras(p)) return;
@@ -2981,6 +3048,8 @@ function sdiGerarEscala5x2(o) {
                 novo = { tipo:'horario', inicio:r.inicio, fim:r.fim, auto:1 };
                 var dow = sdiDow(ds);
                 if (o.feriado === 'ff' && fer[ds] && dow >= 1 && dow <= 5) novo = { tipo:'folga_feriado', auto:1 };
+                var bloq = sdiBloqueioDescanso(pid, ds, novo, R);
+                if (bloq) { novo = { tipo: bloq, auto: 1 }; bloqueados++; }
             } else if (p.escala.dsr !== false) {
                 novo = { tipo:'dsr', auto:1 };
             }
@@ -2988,12 +3057,13 @@ function sdiGerarEscala5x2(o) {
             else if (atual && atual.auto) delete mm[pid][ds];
         }
     });
-    return { gerados: gerados, profs: profsN };
+    return { gerados: gerados, profs: profsN, bloqueados: bloqueados };
 }
 function abrirGerarEscala() {
     sdiInit();
     var R = sdiRegras();
     document.getElementById('ger-descanso').value = R.descansoH;
+    document.getElementById('ger-possob').checked = R.folgaPosSob;
     document.getElementById('ger-maxdia').value = R.maxDia;
     document.getElementById('ger-seguidos').value = R.maxSeguidos;
     document.getElementById('ger-diassem').value = R.maxDiasSem;
@@ -3015,7 +3085,7 @@ function executarGerarEscala() {
     var res = sdiGerarEscala5x2({ profIds: ids, modo: document.getElementById('ger-modo').value, feriado: document.getElementById('ger-feriado').value });
     fecharModal('modal-gerar-escala');
     salvarLS(); renderEscalaMensal(); sdiSubTab('grade');
-    sdiToast(res.gerados + ' dia(s) lançados para ' + res.profs + ' profissional(is).', 'ok');
+    sdiToast(res.gerados + ' dia(s) lançados para ' + res.profs + ' profissional(is)' + (res.bloqueados ? ' · ' + res.bloqueados + ' dia(s) viraram folga (pós-sobreaviso / descanso mínimo)' : '') + '.', 'ok');
     sdiMostrarAlertas(true);
 }
 function desfazerGeracao() {
@@ -3057,6 +3127,7 @@ function sdiAnalisarMes(ano, mes) {
             var e = ent(p.id, ds);
             if (!e) { if (dentro(ds)) vz++; continue; }
             if (dentro(ds)) temEntrada = true;
+            if (e.tipo === 'sobreaviso' && e.inicio && e.fim) { var ts = sdiTurnoAbs(e, ds); turnos.push({ ds: ds, ini: ts.ini, fim: ts.fim, sob: true }); continue; }
             if (e.tipo !== 'horario' || !e.inicio || !e.fim) continue;
             var h = sdiHorasEntrada(e), ti = sdiUTC(ds) / 60000 + sdiMinHM(e.inicio);
             turnos.push({ ds: ds, ini: ti, fim: ti + h * 60 });
@@ -3070,13 +3141,16 @@ function sdiAnalisarMes(ano, mes) {
             if (dentro(ds) && porDia[ds] > R.maxDia + 0.001) add('erro', p, ds, p.nome + ': ' + sdiFmtHoras(porDia[ds]) + ' no dia ' + fmt(ds) + ' (máximo ' + R.maxDia + 'h por dia).');
         });
         turnos.sort(function(a, b){ return a.ini - b.ini; });
-        var maxFim = null, dsFim = null;
+        var maxFim = null, dsFim = null, sobFim = false;
         turnos.forEach(function(t) {
-            if (maxFim !== null && t.ds !== dsFim) {
+            if (maxFim !== null && t.ds !== dsFim && !t.sob) {
                 var desc = (t.ini - maxFim) / 60;
-                if (desc < R.descansoH - 0.001 && dentro(t.ds)) add('erro', p, t.ds, p.nome + ': só ' + sdiFmtHoras(Math.max(0, desc)) + ' de descanso entre ' + fmt(dsFim) + ' e ' + fmt(t.ds) + ' (mínimo ' + R.descansoH + 'h).');
+                if (desc < R.descansoH - 0.001 && dentro(t.ds)) {
+                    if (sobFim && !t.sob && R.folgaPosSob && t.ds === sdiMaisDias(dsFim, 1)) add('erro', p, t.ds, p.nome + ': trabalha em ' + fmt(t.ds) + ', dia seguinte ao sobreaviso (deve ficar de folga).');
+                    else add('erro', p, t.ds, p.nome + ': só ' + sdiFmtHoras(Math.max(0, desc)) + ' de descanso entre ' + fmt(dsFim) + (sobFim ? ' (sobreaviso)' : '') + ' e ' + fmt(t.ds) + (t.sob ? ' (sobreaviso)' : '') + ' (mínimo ' + R.descansoH + 'h).');
+                }
             }
-            if (maxFim === null || t.fim > maxFim) { maxFim = t.fim; dsFim = t.ds; }
+            if (maxFim === null || t.fim > maxFim) { maxFim = t.fim; dsFim = t.ds; sobFim = !!t.sob; }
         });
         var runs = [], ini2 = null, ult = null;
         for (var ds2 = ini0; ds2 <= fim0; ds2 = sdiMaisDias(ds2, 1)) {
@@ -3108,7 +3182,7 @@ function sdiAnalisarMes(ano, mes) {
                 if (s.h > carga + 0.01) add('erro', p, ref, p.nome + ': semana de ' + fmt(sg) + ' com ' + sdiFmtHoras(s.h) + ' (carga contratada ' + sdiFmtHoras(carga) + ').');
                 else if (sg >= ini && fimSem <= fim && s.h < carga - 0.01) {
                     var completa = true, semAusencia = true;
-                    for (var k = 0; k < 7; k++) { var ee = ent(p.id, sdiMaisDias(sg, k)); if (!ee) completa = false; else if (['ferias','atestado','bh_menos','folga_feriado','sobreaviso'].indexOf(ee.tipo) >= 0) semAusencia = false; }
+                    for (var k = 0; k < 7; k++) { var ee = ent(p.id, sdiMaisDias(sg, k)); if (!ee) completa = false; else if (['ferias','atestado','bh_menos','folga_feriado','folga_sobreaviso','sobreaviso'].indexOf(ee.tipo) >= 0) semAusencia = false; }
                     if (completa && semAusencia) add('aviso', p, ref, p.nome + ': semana de ' + fmt(sg) + ' com ' + sdiFmtHoras(s.h) + ' (carga contratada ' + sdiFmtHoras(carga) + ').');
                 }
             }
@@ -3270,7 +3344,7 @@ function sdiPdfCarimbo() { var d = new Date(); return 'Gerado em ' + String(d.ge
 function sdiPdfLegenda(doc, X, Y, W, seco) {
     var itens = [
         { tipo:'horario', t:'Horário' }, { tipo:'dsr', t:'DSR = Descanso Semanal Remunerado' }, { tipo:'ferias', t:'FE = Férias' },
-        { tipo:'bh_menos', t:'BH- = Folga banco de horas' }, { tipo:'bh_mais', t:'BH+ = Ajuste de banco' }, { tipo:'folga_feriado', t:'FF = Folga feriado' },
+        { tipo:'bh_menos', t:'BH- = Folga banco de horas' }, { tipo:'bh_mais', t:'BH+ = Ajuste de banco' }, { tipo:'folga_feriado', t:'FF = Folga feriado' }, { tipo:'folga_sobreaviso', t:'FS = Folga pós-sobreaviso' },
         { tipo:'atestado', t:'Atest. = Atestado' }, { tipo:'sobreaviso', t:'SOBR = Sobreaviso' }
     ];
     var fs = 6.5, x = X, y = Y + 2.2, lh = 4.4;
@@ -3587,32 +3661,45 @@ function sdiFaseDeFolgas(folgas) {
     return null;
 }
 function sdiTextoFase(f) { var par = sdiFolgasDaFase(f); return sdiDiasTexto(sdiDiasTrabalhoDe(par)) + ' · folga ' + sdiTextoFolgas(par); }
+function sdiDurTxt(hh) { return String(Math.floor(hh)).padStart(2, '0') + ':' + String(Math.round((hh % 1) * 60)).padStart(2, '0'); }
+function sdiDurHoras(hhmm) { return hhmm ? sdiMinHM(hhmm) / 60 : 0; }
+function rodEquipeJornada() {
+    var longa = sdiDurHoras(document.getElementById('rod-dur-long').value), curta = sdiDurHoras(document.getElementById('rod-dur-curto').value);
+    return { longa: longa, curta: curta, onde: document.getElementById('rod-onde').value, total: curta > 0 ? 4 * longa + curta : 5 * longa };
+}
 function abrirRodizioEquipe() {
     sdiInit();
-    var ref = pfRefPadrao(), passo = 1, achouRef = null;
-    var profs = sdiOrdenarProfs();
-    profs.forEach(function(p) { if (sdiTemRodizio(p) && !achouRef) { achouRef = p.escala.rodizio.ref; passo = p.escala.rodizio.passo === undefined ? 1 : p.escala.rodizio.passo; } });
-    document.getElementById('rod-ref').value = achouRef || ref;
-    document.getElementById('rod-passo').value = String(passo);
+    var R = sdiRegras(), profs = sdiOrdenarProfs(), achou = null;
+    profs.forEach(function(p) { if (sdiTemRodizio(p) && !achou) achou = p.escala.rodizio; });
+    document.getElementById('rod-ref').value = achou ? achou.ref : pfRefPadrao();
+    document.getElementById('rod-passo').value = String(achou && achou.passo !== undefined ? achou.passo : 1);
+    if (achou) {
+        document.getElementById('rod-dur-long').value = sdiDurTxt(sdiHorasEntrada({ tipo:'horario', inicio:achou.inicio, fim:achou.fim }));
+        document.getElementById('rod-dur-curto').value = achou.curtoFim ? sdiDurTxt(sdiHorasEntrada({ tipo:'horario', inicio:achou.inicio, fim:achou.curtoFim })) : '';
+        document.getElementById('rod-onde').value = (achou.curtoOnde === undefined || achou.curtoOnde === '') ? 'ultimo' : String(achou.curtoOnde);
+    }
+    document.getElementById('rod-descanso').value = 13;
+    document.getElementById('rod-possob').checked = R.folgaPosSob;
     _rodEq = {};
     profs.forEach(function(p, i) {
-        var ini = '', fim = '', fase = i % 7, on = true;
+        var ini = '', fase = i % 7;
         if (sdiTemRodizio(p)) {
-            var rd = p.escala.rodizio; ini = rd.inicio; fim = rd.fim;
+            var rd = p.escala.rodizio; ini = rd.inicio;
             var fAtual = sdiFaseDeFolgas(sdiFolgasDaSemana(rd, document.getElementById('rod-ref').value));
             if (fAtual !== null) fase = fAtual;
         } else if (p.escala && p.escala.regras) {
             var r0 = p.escala.regras.filter(function(r){ return r.inicio && r.fim; })[0];
-            if (r0) { ini = r0.inicio; fim = r0.fim; }
+            if (r0) ini = r0.inicio;
         }
-        _rodEq[p.id] = { on: on, inicio: ini, fim: fim, fase: fase };
+        _rodEq[p.id] = { on: true, inicio: ini, fase: fase };
     });
     rodEquipeRender();
     abrirModal('modal-rodizio-equipe');
 }
 function rodEquipeSet(id, campo, valor) {
     if (campo === 'fase') valor = parseInt(valor, 10);
-    _rodEq[id][campo] = valor; rodEquipeCobertura();
+    _rodEq[id][campo] = valor;
+    if (campo === 'inicio') rodEquipeRender(); else rodEquipeCobertura();
 }
 function rodEquipeDistribuir() { var i = 0; sdiOrdenarProfs().forEach(function(p){ if (_rodEq[p.id] && _rodEq[p.id].on) { _rodEq[p.id].fase = i % 7; i++; } }); rodEquipeRender(); }
 function rodEquipeTodos(f) { Object.keys(_rodEq).forEach(function(id){ _rodEq[id].fase = f; }); rodEquipeRender(); }
@@ -3620,13 +3707,15 @@ function rodEquipeMarcar(v) { Object.keys(_rodEq).forEach(function(id){ _rodEq[i
 function rodEquipeRender() {
     var ref = document.getElementById('rod-ref');
     if (ref.value && sdiDow(ref.value) !== 1) { ref.value = sdiSegundaDe(ref.value); sdiToast('Ajustei a referência para a segunda-feira dessa semana.', 'ok'); }
+    var J = rodEquipeJornada();
+    document.getElementById('rod-total').innerHTML = '<div class="pf-resumo ok">' + (J.curta > 0 ? '4 × ' + sdiFmtHM(J.longa) + ' + 1 × ' + sdiFmtHM(J.curta) : '5 × ' + sdiFmtHM(J.longa)) + ' = <b>' + sdiFmtHM(J.total) + '</b> por semana (vira a carga semanal de cada um)</div>';
     var fases = ''; for (var f = 0; f < 7; f++) fases += '<option value="' + f + '">' + sdiTextoFase(f) + '</option>';
     document.getElementById('rod-lista').innerHTML = sdiOrdenarProfs().map(function(p) {
         var e = _rodEq[p.id]; if (!e) return '';
+        var calc = e.inicio ? sdiHoraCompacta(e.inicio) + '–' + sdiHoraCompacta(sdiSomaHora(e.inicio, J.longa)) + (J.curta > 0 ? ' · curto ' + sdiHoraCompacta(sdiSomaHora(e.inicio, J.curta)) : '') : 'defina o início';
         return '<div class="rod-linha"><input type="checkbox"' + (e.on ? ' checked' : '') + ' onchange="rodEquipeSet(\'' + p.id + '\',\'on\',this.checked)">' +
             '<span class="nome">' + p.nome + '</span>' +
-            '<input type="time" value="' + (e.inicio || '') + '" onchange="rodEquipeSet(\'' + p.id + '\',\'inicio\',this.value)"><span>às</span>' +
-            '<input type="time" value="' + (e.fim || '') + '" onchange="rodEquipeSet(\'' + p.id + '\',\'fim\',this.value)">' +
+            '<input type="time" value="' + (e.inicio || '') + '" onchange="rodEquipeSet(\'' + p.id + '\',\'inicio\',this.value)"><small style="color:#607d8b">' + calc + '</small>' +
             '<select onchange="rodEquipeSet(\'' + p.id + '\',\'fase\',this.value)">' + fases.replace('value="' + e.fase + '"', 'value="' + e.fase + '" selected') + '</select></div>';
     }).join('');
     rodEquipeCobertura();
@@ -3647,24 +3736,31 @@ function rodEquipeCobertura() {
     }
     var h = '<table class="rod-cob"><tr><th>Semana</th>' + SDI_ORDEM_DIAS.map(function(d){ return '<th>' + SDI_DIAS_NOME[d] + '</th>'; }).join('') + '</tr>';
     semanas.forEach(function(l, k) {
-        h += '<tr><th>' + sdiMaisDias(ref, 7 * k).slice(8,10) + '/' + sdiMaisDias(ref, 7 * k).slice(5,7) + '</th>' + SDI_ORDEM_DIAS.map(function(d){ return '<td class="' + (l[d] === min && ativos.length ? 'min' : '') + '">' + l[d] + '</td>'; }).join('') + '</tr>';
+        var sg = sdiMaisDias(ref, 7 * k);
+        h += '<tr><th>' + sg.slice(8,10) + '/' + sg.slice(5,7) + '</th>' + SDI_ORDEM_DIAS.map(function(d){ return '<td class="' + (l[d] === min && ativos.length ? 'min' : '') + '">' + l[d] + '</td>'; }).join('') + '</tr>';
     });
     document.getElementById('rod-cobertura').innerHTML = ativos.length ? h + '</table>' : '<p class="dica">Marque ao menos um profissional.</p>';
 }
 function aplicarRodizioEquipe() {
     var ref = document.getElementById('rod-ref').value; if (!ref) { alert('Escolha a semana de referência.'); return; }
     ref = sdiSegundaDe(ref);
+    var J = rodEquipeJornada();
+    if (!(J.longa > 0)) { alert('Informe a jornada normal (ex.: 05:15).'); return; }
     var passo = parseInt(document.getElementById('rod-passo').value, 10), ids = Object.keys(_rodEq).filter(function(id){ return _rodEq[id].on; });
     if (!ids.length) { alert('Marque ao menos um profissional.'); return; }
-    var faltam = ids.filter(function(id){ return !_rodEq[id].inicio || !_rodEq[id].fim; }).map(function(id){ return allData.sdi.profissionais.find(function(x){ return x.id === id; }).nome; });
-    if (faltam.length) { alert('Falta preencher o horário de: ' + faltam.join(', ') + '.'); return; }
+    var faltam = ids.filter(function(id){ return !_rodEq[id].inicio; }).map(function(id){ return allData.sdi.profissionais.find(function(x){ return x.id === id; }).nome; });
+    if (faltam.length) { alert('Falta preencher o horário de início de: ' + faltam.join(', ') + '.'); return; }
     ids.forEach(function(id) {
         var p = allData.sdi.profissionais.find(function(x){ return x.id === id; }), e = _rodEq[id];
         if (!p.escala) p.escala = { carga: null, dsr: true, regras: [] };
         p.escala.modo = 'rodizio';
-        p.escala.rodizio = { inicio: e.inicio, fim: e.fim, ref: ref, folgas: sdiFolgasDaFase(e.fase).sort(), passo: passo };
-        if (!p.escala.carga) p.escala.carga = Math.round(sdiHorasEntrada({ tipo:'horario', inicio:e.inicio, fim:e.fim }) * 5 * 10) / 10;
+        p.escala.rodizio = { inicio: e.inicio, fim: sdiSomaHora(e.inicio, J.longa), curtoFim: J.curta > 0 ? sdiSomaHora(e.inicio, J.curta) : '', curtoOnde: J.onde, ref: ref, folgas: sdiFolgasDaFase(e.fase).sort(), passo: passo };
+        p.escala.carga = Math.round(J.total * 100) / 100;
     });
+    var rj = allData.sdi.regrasJornada || {};
+    var dm = parseFloat(document.getElementById('rod-descanso').value);
+    rj.descansoH = dm > 0 ? dm : 13; rj.folgaPosSob = document.getElementById('rod-possob').checked;
+    allData.sdi.regrasJornada = rj;
     salvarLS(); renderProfissionais(); fecharModal('modal-rodizio-equipe');
     sdiToast('Rodízio aplicado a ' + ids.length + ' profissional(is). Agora é só gerar a escala do mês.', 'ok');
 }
